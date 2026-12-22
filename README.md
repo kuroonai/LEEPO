@@ -130,8 +130,10 @@ sample volume, and ⟨·⟩ the average over the number-weighted size distributi
 
 For ellipsoids the surface area and hydrodynamic radius are exact, and the inner membrane
 surface is the true surface at distance *d* inside the outer one (Steiner formulas), not a
-rescaled ellipsoid. At the same measured size an ellipsoid always traps less volume per lipid
-than a sphere.
+rescaled ellipsoid. For the same lipid, an ellipsoid encloses less volume than a sphere. Whether the predicted EE
+goes down or up depends on what the measured size means: it is lower when the size is the
+hydrodynamic, equal-volume, equal-area or longest dimension, and higher when it is the
+shortest dimension, because the vesicle is then larger than a sphere of that size.
 
 **Assumptions:** closed vesicles with a membrane of constant thickness; a water-soluble drug at
 equal concentration inside and outside; no drug–lipid binding or partitioning; all lipid is in

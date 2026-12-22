@@ -1358,7 +1358,9 @@ if it is clearly **below**, look at lamellarity, shape, lipid loss or the size w
 - **Ellipsoidal vesicles** – prolate or oblate, with a fixed or distributed aspect ratio and
   any mixture with spheres. Surface area and hydrodynamic radius are exact; the inner
   membrane surface is the true parallel surface (Steiner formulas), not a rescaled ellipsoid.
-  At equal measured size an ellipsoid always encloses less volume per lipid than a sphere.
+  For the same lipid an ellipsoid encloses less volume than a sphere. The predicted EE is
+  lower when the measured size is the hydrodynamic, equal-volume, equal-area or longest
+  dimension, and higher when it is the shortest dimension (the vesicle is then larger).
 - **Size distributions** – the paper's log-normal convention, an exact log-normal, normal,
   monodisperse, or your own measured histogram; width as SD, PDI or CV.
 - **Size weighting** – DLS intensity or volume distributions are converted to the
