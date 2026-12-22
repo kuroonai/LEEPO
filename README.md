@@ -1,122 +1,154 @@
-# Enhanced LEEPO: Liposome Encapsulation Efficiency Predictor & Optimizer
+# LEEPO — Liposome Encapsulation Efficiency Predictor & Optimizer
 
-## Overview
-Enhanced LEEPO is an advanced computational tool for predicting and optimizing the encapsulation efficiency of hydrophilic drugs in liposomes. Based on the mathematical model developed by Xu et al. (2012), this software integrates multiple factors that affect encapsulation including media effects, lipid properties, preparation methods, and geometric considerations.
+LEEPO predicts how much of a hydrophilic drug ends up inside liposomes after passive loading,
+before you run the experiment. You enter what you already know about a formulation — vesicle
+size and spread, lipid concentration, lipid molecular area and bilayer thickness — and it
+returns the encapsulation efficiency (EE%), the trapped volume, the number of vesicles and
+more. It comes with a graphical interface, a command line and a Python library.
 
-## Key Features
-- **Media Effects Modeling**: Incorporates buffer type and ionic strength effects on lipid molecular area
-- **Elliptical Geometry**: Supports both spherical and elliptical (prolate/oblate) liposome geometries
-- **Lipid Database**: Built-in properties for common lipids with temperature-dependent calculations
-- **Preparation Method Comparison**: Analyzes different preparation techniques for optimal encapsulation
-- **Drug-Lipid Interaction Detection**: Identifies potential interactions that may affect encapsulation
-- **Advanced Visualization**: Size distribution, pie charts, and comparative plots
-- **Defect Optimization**: Iteratively adjusts defect percentage to match experimental values
+The model is the one published by Xu, Khan & Burgess
+([Int. J. Pharm. 423 (2012) 410–418](https://doi.org/10.1016/j.ijpharm.2011.12.019)).
+With default settings LEEPO reproduces the paper's worked example, all of its Tables 3 and 4,
+and the factorial/ANOVA spreadsheet published with it. On top of that it adds ellipsoidal
+vesicles and a set of options the original tools do not have.
 
-## Installation
+## Install and start
 
-### Prerequisites
+Python 3.10 or newer is required.
+
 ```bash
-pip install numpy pandas matplotlib scipy
+git clone https://github.com/kuroonai/LEEPO.git
+cd LEEPO
+pip install .
+leepo gui
 ```
 
-### Setup
-1. Download the `enhanced_leepo.py` file
-2. Ensure you have Python 3.6+ installed
-3. Install the required dependencies
+`leepo gui` opens the interface in your browser. It runs entirely on your own computer.
 
-## Usage
+## What the interface offers
 
-### Basic Command
+| Tab | What you can do |
+| --- | --- |
+| **Prediction** | EE%, trapped volume, vesicle count, entrapment (µL/µmol), lipids per vesicle and vesicle volume fraction; a chart of which vesicle sizes hold the trapped volume; comparison with the plain published model and with a monodisperse estimate; comparison with a measured EE and what a difference suggests; drug payload per sample and per vesicle. |
+| **Sensitivity** | Which inputs matter most for this formulation (±x % tornado chart and elasticities), a sweep of any one input, and a contour map of any two. |
+| **Factorial screening** | The paper's spreadsheet, extended: a simulated full-factorial design over any of nine inputs, EE filter, main-effects plot, multiple linear regression with coefficients, standard errors, t, p-values and an ANOVA table. |
+| **Solve & calibrate** | Find the value of one input that gives a target EE — for design ("what size do I need for 50 %?") or calibration ("what molecular area explains my measurement?"). |
+| **Uncertainty** | Give each input a standard deviation and get the resulting spread of the EE (median, 95 % interval) by Monte Carlo sampling. |
+| **Batch & validation** | Predict a whole CSV table of formulations; if it contains measured EE values you get a parity plot, R², RMSE and bias. The paper's two data sets are built in. |
+| **Reference data** | Bilayer thicknesses and Langmuir-trough molecular areas from the paper, one click to use them, and a mixing calculator for lipid blends. |
+
+Every table and result can be downloaded as CSV, and a formulation can be saved to and loaded
+from a JSON file.
+
+## Model options
+
+All options default to the published model; change only what applies to your sample.
+
+- **Vesicle shape** — sphere, prolate ("rugby ball") or oblate ("disc") ellipsoid, with a fixed
+  aspect ratio or a spread of aspect ratios, and any mixture of ellipsoidal and spherical
+  vesicles. You choose what the measured size means for an ellipsoid: hydrodynamic diameter
+  (DLS/NTA), equal-volume or equal-area sphere, or the longest or shortest dimension.
+- **Size distribution** — log-normal in the paper's convention, an exact log-normal, normal,
+  monodisperse, or your own measured histogram. The width can be entered as SD, PDI or CV.
+- **Size weighting** — the model counts vesicles, so it needs a number-weighted distribution.
+  If your sizes are intensity- or volume-weighted (typical DLS output), LEEPO converts them.
+- **Multilamellar vesicles** — number of bilayers and the water gap between them.
+- **Outer hydration / PEG layer** — a layer that is part of the measured size but not of the
+  bilayer.
+- **Large solutes** — a solute radius excludes proteins and nucleic acids from the volume next
+  to the membrane.
+- **EE basis** — trapped volume over the whole sample volume (as in the paper) or over the
+  aqueous volume only.
+- **Bilayer defects** — an empirical option: a fraction of the vesicles has a thinner bilayer.
+- **Numerical grid** — automatic, or set the size range and number of points yourself (the
+  original spreadsheet used 1–1000 nm in 1 nm steps).
+
+LEEPO also checks the result against physical limits: if the predicted vesicles would occupy
+more of the sample than spheres can pack into (about 64 %), it says so.
+
+## Command line
+
 ```bash
-python enhanced_leepo.py mu sigma size_range defect thickness molecular_area concentration volume [expected_ee] [aspect_ratio] [lipid_composition] [buffer] [prep_method] [temperature] [drug_name]
+leepo predict --mean-size 155.8 --size-sd 19.4 --lipid-conc 120 --lipid-area 0.3756 \
+              --bilayer-thickness 5.1 --volume 3
+leepo predict --shape oblate --aspect-ratio 2 --json
+leepo solve --target 50 --vary mean_size
+leepo validate          # compare with the data published in the paper
+leepo predict --help    # all options
 ```
 
-### Examples
+## Python
 
-#### Basic Run (Spherical Liposomes)
-```bash
-python enhanced_leepo.py 190.0 38.0 1000 0.23 5.2 0.45 140 5
+```python
+from leepo import Formulation, predict
+from leepo import analysis
+
+f = Formulation(mean_size=155.8, size_sd=19.4, lipid_conc=120, volume=3,
+                lipid_area=0.3756, bilayer_thickness=5.1)
+r = predict(f)
+print(r.ee, r.internal_volume, r.total_vesicles)     # 32.13 %, 0.964 mL, 5.52e14
+
+ellipsoid = predict(f.with_(shape="prolate", aspect_ratio=2.0))
+needed = analysis.solve_for(f, "lipid_conc", target_ee=50)
 ```
 
-#### With Optimization Target
-```bash
-python enhanced_leepo.py 190.0 38.0 1000 0.23 5.2 0.45 140 5 60.04
-```
+## How the model works
 
-#### Using Lipid Database (set thickness and mol_area to 0)
-```bash
-python enhanced_leepo.py 190.0 38.0 1000 0.23 0 0 140 5 60.04 1.0 "DSPC:CHOLESTEROL:DPTAP=6:3:2" "HEPES_10mM"
-```
+A hydrophilic drug that does not interact with the membrane is equally concentrated inside and
+outside the vesicles, so its EE is the fraction of the sample volume enclosed by vesicles. The
+amount of lipid sets how many vesicles of the measured sizes can be formed:
 
-#### With Elliptical Geometry (aspect_ratio = 1.5)
-```bash
-python enhanced_leepo.py 190.0 38.0 1000 0.23 5.2 0.45 140 5 60.04 1.5
-```
+- lipids in a vesicle of radius *r*: *k* = (*A*<sub>outer</sub> + *A*<sub>inner</sub>) / *a* = 4π[*r*² + (*r* − *d*)²] / *a*
+- number of vesicles: *m* = *c*·*V*·*N*<sub>A</sub> / ⟨*k*⟩
+- trapped volume: *V*<sub>in</sub> = *m*·⟨(4/3)π(*r* − *d*)³⟩
+- EE% = 100·*V*<sub>in</sub> / *V*
 
-#### Full Example with All Parameters
-```bash
-python enhanced_leepo.py 190.0 38.0 1000 0.23 0 0 140 5 60.04 1.0 "DSPC:CHOLESTEROL:DPTAP=6:3:2" "HEPES_10mM" "THIN_FILM_HYDRATION_EXTRUSION" 25.0 "TENOFOVIR"
-```
+*a* is the area per lipid, *d* the bilayer thickness, *c* the lipid concentration, *V* the
+sample volume, and ⟨·⟩ the average over the number-weighted size distribution.
 
-## Input Parameters
+For ellipsoids the surface area and hydrodynamic radius are exact, and the inner membrane
+surface is the true surface at distance *d* inside the outer one (Steiner formulas), not a
+rescaled ellipsoid. At the same measured size an ellipsoid always traps less volume per lipid
+than a sphere.
 
-| Parameter | Description | Unit | Example |
-|-----------|-------------|------|---------|
-| mu | Mean particle size | nm | 190.0 |
-| sigma | Standard deviation | nm | 38.0 |
-| size_range | Maximum size for calculation | nm | 1000 |
-| defect | Anticipated defect percentage | % | 0.23 |
-| thickness | Bilayer thickness (0 to use from database) | nm | 5.2 |
-| molecular_area | Lipid molecular area (0 to use from database) | nm² | 0.45 |
-| concentration | Lipid molar concentration | mMol/L | 140 |
-| volume | Total sample volume | ml | 5 |
-| expected_ee | Expected/target encapsulation efficiency [optional] | % | 60.04 |
-| aspect_ratio | Ratio for elliptical liposomes (>1: prolate, <1: oblate) [optional] | - | 1.5 |
-| lipid_composition | Lipid ratio in format "LIPID1:LIPID2=RATIO1:RATIO2" [optional] | - | "DSPC:CHOLESTEROL:DPTAP=6:3:2" |
-| buffer | Buffer/media name from database [optional] | - | "HEPES_10mM" |
-| prep_method | Preparation method from database [optional] | - | "THIN_FILM_HYDRATION_EXTRUSION" |
-| temperature | Experimental temperature [optional] | °C | 25.0 |
-| drug_name | Drug from database for interaction detection [optional] | - | "TENOFOVIR" |
+**Assumptions:** closed vesicles with a membrane of constant thickness; a water-soluble drug at
+equal concentration inside and outside; no drug–lipid binding or partitioning; all lipid is in
+vesicles of the measured size distribution. A measured EE well above the prediction points to
+drug–lipid association; one well below it points to multilamellar or non-spherical vesicles,
+lipid loss, or sizes that were not number-weighted.
 
-## Output
-The program generates several outputs:
-1. Terminal output with calculated parameters and encapsulation efficiency
-2. Multiple plots saved to a `LEEPO-plots` folder:
-   - Encapsulation efficiency pie charts
-   - Size distribution
-   - Comparison plots (if optimization is performed)
-   - Preparation method comparison
+## Validation
 
-## Databases
+`leepo validate` and the *Batch & validation* tab compare the model with the published data.
+The automated tests (`pip install .[dev]`, then `pytest`) check, among other things, that LEEPO
+reproduces:
 
-### Lipid Database
-Includes properties for common lipids like DSPC, DPPC, DMPC, DSPG, DPPG, DMPG, DPPS, DPTAP, SOPC, and cholesterol.
+- the paper's worked example (32.13 %, 0.964 mL, 5.52 × 10¹⁴ vesicles),
+- all 11 tenofovir formulations of Table 3 and 11 literature formulations of Table 4,
+- the spreadsheet's calculation (60.04 %) and its 256-run factorial regression and ANOVA.
 
-### Buffer Database
-Includes common buffers and their effects on lipid molecular areas:
-- DI_WATER
-- HEPES_10mM, HEPES_20mM
-- PHOSPHATE_10mM, PHOSPHATE_50mM, PHOSPHATE_100mM
-- NaCl_5mM, NaCl_20mM
+The two iodine formulations of Table 4 are not included because their lipid content is given in
+mg/g rather than as a molar concentration.
 
-### Preparation Methods
-Supported methods with their characteristic parameters:
-- THIN_FILM_HYDRATION
-- THIN_FILM_HYDRATION_EXTRUSION
-- REVERSE_PHASE_EVAPORATION
-- SONICATION
-- ETHANOL_INJECTION
-- FREEZE_THAW
+## Changes from LEEPO 1
 
-### Drug Database
-Information on common drugs and their expected interactions:
-- TENOFOVIR
-- CALCEIN
-- SUCROSE
-- HEMOGLOBIN
-- 5,6-CF
-- IODINE
-- SOD
+- One installable package with a GUI, replacing the two command-line scripts.
+- The lipid, buffer, preparation-method and drug "databases" of the earlier scripts were
+  removed: their correction factors had no published source. The reference tab now holds only
+  values printed in the paper, and the molecular area is always an explicit input.
+- The defect model is kept as an option, with the defect amount defined as a fraction between
+  0 and 1 and solved by root-finding instead of an open-ended iteration.
+- Vesicles smaller than twice the bilayer thickness no longer contribute negative volume.
+- Ellipsoids are sized by a stated definition instead of stretching one axis.
 
-## References
-1. Xu, X., Khan, M. A., & Burgess, D. J. (2012). Predicting hydrophilic drug encapsulation inside unilamellar liposomes. International journal of pharmaceutics, 423(2), 410-418. https://doi.org/10.1016/j.ijpharm.2011.12.019
+## Citation
+
+If you use LEEPO, please cite the model it is built on:
+
+> Xu X., Khan M.A., Burgess D.J. Predicting hydrophilic drug encapsulation inside unilamellar
+> liposomes. *Int. J. Pharm.* 423 (2012) 410–418. <https://doi.org/10.1016/j.ijpharm.2011.12.019>
+
+## License
+
+GPL-3.0 — see [LICENSE](LICENSE). LEEPO is a research tool; confirm predictions experimentally
+before relying on them.

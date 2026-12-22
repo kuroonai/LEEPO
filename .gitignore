@@ -1,0 +1,23 @@
+# Reference spreadsheets from the original publication (not redistributed)
+*.xlsx
+*.xlsm
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# Tool output
+LEEPO-plots/
+.streamlit/secrets.toml
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
