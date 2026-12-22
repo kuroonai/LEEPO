@@ -13,6 +13,8 @@ from . import __version__, analysis, data
 from .model import Formulation, predict
 
 _SKIP = {"custom_sizes", "custom_freqs"}
+_THEME = {"base": "light", "primaryColor": "#257de0", "backgroundColor": "#eef1f5",
+          "secondaryBackgroundColor": "#ffffff", "textColor": "#17212e", "baseFontSize": "15"}
 _HELP = {
     "lipid_conc": "total lipid concentration, mM",
     "volume": "sample volume, mL",
@@ -20,7 +22,7 @@ _HELP = {
     "bilayer_thickness": "bilayer thickness, nm",
     "mean_size": "mean vesicle diameter, nm",
     "size_sd": "standard deviation of the diameter, nm",
-    "distribution": "lognormal-xu | lognormal | normal | monodisperse",
+    "distribution": "lognormal-xu | lognormal | normal | bimodal | monodisperse",
     "weighting": "weighting of the size measurement: number | volume | intensity | custom",
     "weighting_exponent": "diameter exponent for --weighting custom",
     "shape": "sphere | prolate | oblate",
@@ -36,6 +38,10 @@ _HELP = {
     "defect_weighting": "uniform | pdf",
     "solute_radius": "hydrodynamic radius of the solute, nm",
     "ee_basis": "total | aqueous",
+    "mean_size2": "bimodal: mean diameter of the second population, nm",
+    "size_sd2": "bimodal: SD of the second population, nm",
+    "fraction2": "bimodal: share of the second population (0-1)",
+    "dilution_factor": "final volume / volume in which the vesicles formed (>= 1)",
     "size_min": "lower limit of the size grid, nm (default: automatic)",
     "size_max": "upper limit of the size grid, nm (default: automatic)",
     "grid_points": "number of size grid points",
@@ -116,6 +122,11 @@ def main(argv=None) -> int:
             options += ["--server.address", "localhost"]  # this computer only
         if not any(o.startswith("--browser.gatherUsageStats") for o in options):
             options += ["--browser.gatherUsageStats", "false"]
+        if not any(o.startswith("--client.toolbarMode") for o in options):
+            options += ["--client.toolbarMode", "minimal"]  # no developer menu
+        for name, value in _THEME.items():  # the look the interface was designed for
+            if not any(o.startswith(f"--theme.{name}") for o in options):
+                options += [f"--theme.{name}", value]
         return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), *options])
     if extra:
         parser.error(f"unrecognized arguments: {' '.join(extra)}")

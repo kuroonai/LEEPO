@@ -62,6 +62,10 @@ class Formulation:
     weighting_exponent: float = 0.0    # used when weighting == "custom"
     custom_sizes: tuple[float, ...] | None = None
     custom_freqs: tuple[float, ...] | None = None
+    # second population, used when distribution == "bimodal"
+    mean_size2: float = 400.0          # nm
+    size_sd2: float = 80.0             # nm
+    fraction2: float = 0.1             # share of the second population (0-1)
 
     # --- vesicle shape -----------------------------------------------------
     shape: str = "sphere"              # sphere | prolate | oblate
@@ -83,6 +87,11 @@ class Formulation:
     # --- solute ------------------------------------------------------------
     solute_radius: float = 0.0         # hydrodynamic radius of the solute, nm
     ee_basis: str = "total"
+
+    # --- process -----------------------------------------------------------
+    # Vesicles formed in a concentrated dispersion and then diluted with
+    # drug-free medium keep what they trapped: final volume / forming volume.
+    dilution_factor: float = 1.0
 
     # --- numerical grid ----------------------------------------------------
     size_min: float | None = None      # nm; None = automatic
@@ -156,6 +165,13 @@ class Formulation:
                 raise ValueError(
                     "Custom size distribution: sizes must be > 0 and frequencies >= 0 (not all zero)"
                 )
+        if self.distribution == "bimodal":
+            if self.mean_size2 <= 0 or self.size_sd2 < 0:
+                raise ValueError("Second population: mean size must be > 0 and SD >= 0")
+            if not 0 <= self.fraction2 <= 1:
+                raise ValueError("Second population: fraction must be between 0 and 1")
+        if self.dilution_factor < 1:
+            raise ValueError("Dilution factor is final volume / forming volume and must be >= 1")
         if self.shape not in SHAPES:
             raise ValueError(f"Unknown shape {self.shape!r}")
         if self.size_definition not in SIZE_DEFINITIONS:
@@ -198,7 +214,7 @@ class Result:
     total_vesicles: float
     entrapment: float              # uL of trapped volume per umol lipid
     lipids_per_vesicle: float      # number-average
-    vesicle_volume_fraction: float  # fraction of the sample occupied by vesicles
+    vesicle_volume_fraction: float  # fraction of the volume occupied by vesicles when they form
     membrane_volume: float         # mL
     membrane_area: float           # total outer vesicle surface, m^2
     number_mean_size: float        # nm
@@ -266,10 +282,12 @@ class Result:
 
 def size_grid(f: Formulation) -> np.ndarray:
     """Diameters (nm) on which the distribution is integrated."""
-    if f.distribution == "monodisperse" or (f.size_sd <= 0 and f.distribution != "custom"):
+    if f.distribution == "monodisperse" or (
+            f.size_sd <= 0 and f.distribution not in ("custom", "bimodal")):
         return np.array([f.mean_size], dtype=float)
     n_exp = dist.weighting_exponent(f.weighting, f.weighting_exponent)
-    lo, hi = dist.auto_range(f.distribution, f.mean_size, f.size_sd, n_exp, f.custom_sizes)
+    lo, hi = dist.auto_range(f.distribution, f.mean_size, f.size_sd, n_exp, f.custom_sizes,
+                             _second(f))
     if f.size_min is not None:
         lo = f.size_min
     if f.size_max is not None:
@@ -277,6 +295,10 @@ def size_grid(f: Formulation) -> np.ndarray:
     if hi <= lo:
         raise ValueError("Size grid is empty: maximum must be larger than minimum")
     return np.linspace(lo, hi, int(f.grid_points))
+
+
+def _second(f: Formulation):
+    return (f.mean_size2, f.size_sd2, f.fraction2) if f.distribution == "bimodal" else None
 
 
 def _shape_nodes(f: Formulation):
@@ -330,7 +352,7 @@ def predict(f: Formulation) -> Result:
     else:
         n_exp = dist.weighting_exponent(f.weighting, f.weighting_exponent)
         pdf, w = dist.number_pdf(x, f.distribution, f.mean_size, f.size_sd, n_exp,
-                                 f.custom_sizes, f.custom_freqs)
+                                 f.custom_sizes, f.custom_freqs, _second(f))
 
     if f.defect_fraction > 0 and f.defect_weighting == "pdf" and x.size > 1:
         defect = f.defect_fraction * pdf / pdf.max()
@@ -369,12 +391,15 @@ def predict(f: Formulation) -> Result:
     v_membrane = vesicles * float(np.sum(pw * v_mem)) / NM3_PER_ML
     v_excluded = vesicles * float(np.sum(pw * v_excl)) / NM3_PER_ML
 
+    # The drug is shared between inside and outside at the moment the vesicles
+    # close, i.e. in the (possibly smaller) volume in which they were formed.
+    v_forming = f.volume / f.dilution_factor
     if f.ee_basis == "aqueous":
-        accessible_outside = max(f.volume - v_excluded, 0.0)
+        accessible_outside = max(v_forming - v_excluded, 0.0)
         denom = v_internal + accessible_outside
         ee = 100.0 * v_internal / denom if denom > 0 else float("nan")
     else:
-        ee = 100.0 * v_internal / f.volume
+        ee = 100.0 * v_internal / v_forming
 
     n_mean = float(np.sum(pw * x))
     n_sd = float(np.sqrt(max(np.sum(pw * (x - n_mean) ** 2), 0.0)))
@@ -389,7 +414,7 @@ def predict(f: Formulation) -> Result:
         total_vesicles=vesicles,
         entrapment=v_internal * 1000.0 / (f.lipid_conc * f.volume),
         lipids_per_vesicle=mean_lipids,
-        vesicle_volume_fraction=v_vesicles / f.volume,
+        vesicle_volume_fraction=v_vesicles / v_forming,
         membrane_volume=v_membrane,
         membrane_area=vesicles * float(np.sum(pw * outer_a)) * 1e-18,
         number_mean_size=n_mean,
@@ -427,6 +452,11 @@ def _warnings(f: Formulation, r: Result) -> list[str]:
         out.append(
             f"Very concentrated dispersion: vesicles occupy {phi:.0%} of the sample volume. "
             "Vesicle crowding may reduce the EE actually achieved."
+        )
+    if f.dilution_factor > 1:
+        out.append(
+            f"EE is calculated for vesicles formed at {f.lipid_conc * f.dilution_factor:g} mM lipid "
+            f"and then diluted {f.dilution_factor:g}-fold with drug-free medium."
         )
     if f.distribution in ("lognormal-xu", "lognormal", "normal") and f.mean_size - 3 * f.size_sd < 0:
         out.append("The size distribution is very wide (mean - 3 SD < 0); check the SD.")
@@ -474,7 +504,41 @@ def published_model(f: Formulation) -> Result:
         lipid_conc=f.lipid_conc, volume=f.volume, lipid_area=f.lipid_area,
         bilayer_thickness=f.bilayer_thickness, mean_size=f.mean_size, size_sd=f.size_sd,
         distribution="lognormal-xu" if f.size_sd > 0 else "monodisperse",
+        dilution_factor=f.dilution_factor,
     ))
+
+
+def packing_limit(f: Formulation, max_volume_fraction: float = RANDOM_CLOSE_PACKING) -> dict:
+    """Highest EE reachable by adding lipid before the vesicles run out of room.
+
+    EE and the vesicle volume fraction both grow in proportion to the lipid
+    concentration, so the ceiling follows from one prediction.  Returns the
+    forming lipid concentration (mM) at the limit and the EE (%) there.
+    """
+    r = predict(f)
+    scale = max_volume_fraction / r.vesicle_volume_fraction
+    conc_forming = f.lipid_conc * f.dilution_factor * scale
+    if f.ee_basis == "aqueous":
+        ee = predict(f.with_(lipid_conc=f.lipid_conc * scale)).ee
+    else:
+        ee = r.ee * scale
+    return {"max_volume_fraction": max_volume_fraction, "lipid_conc": conc_forming,
+            "ee": min(ee, 100.0)}
+
+
+def empty_vesicle_fraction(result: Result, drug_conc_mg_ml: float, drug_mw: float) -> float:
+    """Fraction of vesicles expected to contain no drug molecule at all.
+
+    Molecules are captured at random, so the number in a vesicle of internal
+    volume ``v`` is Poisson-distributed with mean ``C N_A v``.  This matters
+    for dilute macromolecules in small vesicles.
+    """
+    if drug_mw <= 0:
+        raise ValueError("Molecular weight must be positive")
+    molecules_per_ml = drug_conc_mg_ml * 1e-3 / drug_mw * N_A
+    molecules_per_nm3 = molecules_per_ml / NM3_PER_ML
+    mean_count = molecules_per_nm3 * result.vesicle_internal_volume
+    return float(np.sum(result.pdf * result.quad_weight * np.exp(-mean_count)))
 
 
 def mg_per_ml_to_mM(mg_per_ml: float, molecular_weight: float) -> float:
@@ -488,11 +552,12 @@ def payload(result: Result, drug_conc_mg_ml: float, drug_mw: float | None = None
             lipid_mw: float | None = None) -> dict:
     """Amount of drug encapsulated, assuming equal inside/outside concentration.
 
-    ``drug_conc_mg_ml`` is the drug concentration in the hydration medium.
+    ``drug_conc_mg_ml`` is the drug concentration in the medium in which the
+    vesicles form (before any dilution).
     """
     f = result.formulation
     frac = result.ee / 100.0
-    total_mg = drug_conc_mg_ml * f.volume
+    total_mg = drug_conc_mg_ml * f.volume / f.dilution_factor
     out = {
         "Total drug (mg)": total_mg,
         "Encapsulated drug (mg)": total_mg * frac,
@@ -501,8 +566,11 @@ def payload(result: Result, drug_conc_mg_ml: float, drug_mw: float | None = None
     if drug_mw:
         mol_inside = total_mg * frac / 1000.0 / drug_mw
         out["Drug molecules per vesicle (mean)"] = mol_inside * N_A / result.total_vesicles
+        out["Vesicles with no drug molecule (%)"] = 100.0 * empty_vesicle_fraction(
+            result, drug_conc_mg_ml, drug_mw)
         out["Drug : lipid (mol/mol)"] = mol_inside / (f.lipid_conc * f.volume * 1e-6)
     if lipid_mw:
         lipid_mg = f.lipid_conc * f.volume * 1e-6 * lipid_mw * 1000.0
+        out["Lipid in sample (mg)"] = lipid_mg
         out["Drug : lipid (w/w)"] = total_mg * frac / lipid_mg
     return out

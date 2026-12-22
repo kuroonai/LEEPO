@@ -328,3 +328,64 @@ def test_payload_and_units():
 def test_ideal_mixing_area():
     area = data.ideal_mixing_area([(6, 51.15), (3, 39.85), (2, 57.04)])
     assert area == pytest.approx(49.14, abs=0.01)
+
+
+# ------------------------------------------------------------------ newer capabilities
+def test_bimodal_limits_and_effect():
+    f = Formulation(distribution="bimodal", mean_size2=400, size_sd2=60, fraction2=0.0)
+    assert predict(f).ee == pytest.approx(32.13, abs=0.02)
+    only_second = predict(f.with_(fraction2=1.0)).ee
+    assert only_second == pytest.approx(predict(Formulation(mean_size=400, size_sd=60)).ee, rel=2e-3)
+    mixed = predict(f.with_(fraction2=0.1)).ee
+    assert 32.13 < mixed < only_second
+    with pytest.raises(ValueError):
+        predict(f.with_(fraction2=1.5))
+
+
+def test_dilution_keeps_what_was_trapped_at_formation():
+    formed = predict(Formulation(lipid_conc=66, volume=1))
+    diluted = predict(Formulation(lipid_conc=6.6, volume=10, dilution_factor=10))
+    assert diluted.ee == pytest.approx(formed.ee)
+    assert diluted.internal_volume == pytest.approx(formed.internal_volume)
+    assert diluted.vesicle_volume_fraction == pytest.approx(formed.vesicle_volume_fraction)
+    assert predict(Formulation(lipid_conc=6.6, volume=10)).ee == pytest.approx(formed.ee / 10)
+    with pytest.raises(ValueError):
+        predict(Formulation(dilution_factor=0.5))
+
+
+def test_packing_limit_is_consistent():
+    from leepo.model import packing_limit
+
+    f = Formulation()
+    lim = packing_limit(f)
+    at_limit = predict(f.with_(lipid_conc=lim["lipid_conc"]))
+    assert at_limit.vesicle_volume_fraction == pytest.approx(0.64)
+    assert at_limit.ee == pytest.approx(lim["ee"])
+    assert lim["ee"] > predict(f).ee
+
+
+def test_empty_vesicle_fraction():
+    from leepo.model import empty_vesicle_fraction
+
+    r = predict(Formulation(mean_size=80, size_sd=0, bilayer_thickness=5))
+    v_nm3 = 4 / 3 * np.pi * 35.0**3
+    conc, mw = 0.1, 150000.0  # dilute antibody
+    lam = conc * 1e-3 / mw * 6.02214076e23 / 1e21 * v_nm3
+    assert empty_vesicle_fraction(r, conc, mw) == pytest.approx(np.exp(-lam), rel=1e-9)
+    assert empty_vesicle_fraction(r, 50.0, 300.0) < 1e-6
+
+
+def test_calibrate_recovers_known_area():
+    truth = Formulation(lipid_area=0.47)
+    table = data.tenofovir_dataset().drop(columns=["lipid_area", "paper_prediction"])
+    table["experimental_ee"] = an.batch_predict(table, truth)["predicted_ee"]
+    cal = an.calibrate(table, Formulation(lipid_area=0.38), "lipid_area")
+    assert cal.value == pytest.approx(0.47, abs=1e-4)
+    assert cal.rmse_after < 1e-3 < cal.rmse_before
+
+
+def test_compare_and_differences():
+    a, b = Formulation(), Formulation(shape="oblate", aspect_ratio=2.0)
+    df = an.compare({"sphere": a, "disc": b})
+    assert list(df["scenario"]) == ["sphere", "disc"] and df.loc[0, "ee"] > df.loc[1, "ee"]
+    assert set(an.differences(a, b)) == {"shape", "aspect_ratio"}

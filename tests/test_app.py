@@ -74,3 +74,29 @@ def test_custom_histogram_and_bad_input_messages(app):
     widget(app.selectbox, "f_distribution").set_value("lognormal-xu")
     app.run()
     assert not problems(app)
+
+
+def test_scenarios_library_and_new_inputs(app):
+    click(app, "Load example")
+    click(app, "Add current formulation")
+    widget(app.number_input, "f_dilution_factor").set_value(2.0)
+    app.run()
+    assert not problems(app)
+    assert app.metric[0].value == "64.27 %"          # formed at twice the concentration
+    click(app, "Add current formulation")
+    assert len(app.session_state["ui_scenarios"]) == 2
+    widget(app.number_input, "f_dilution_factor").set_value(1.0)
+    app.run()
+
+    click(app, "Use this area")                       # composition builder: POPC/cholesterol 70:30
+    assert widget(app.number_input, "f_lipid_area").value == pytest.approx(0.5435, abs=1e-4)
+    click(app, "Use this thickness")
+    click(app, "Set radius and MW")
+    click(app, "Set outer layer")
+    click(app, "Fit")                                 # calibration on the built-in data set
+
+    widget(app.selectbox, "f_distribution").set_value("bimodal")
+    app.run()
+    assert not problems(app)
+    click(app, "Load example")
+    assert app.metric[0].value == "32.13 %"

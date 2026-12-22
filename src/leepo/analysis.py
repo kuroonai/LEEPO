@@ -24,6 +24,7 @@ VARIABLES = {
     "solute_radius": ("Solute radius", "nm", (0.0, 20.0)),
     "outer_layer": ("Outer hydration/PEG layer", "nm", (0.0, 20.0)),
     "interlamellar_water": ("Inter-lamellar water", "nm", (0.0, 10.0)),
+    "dilution_factor": ("Dilution after vesicle formation", "×", (1.0, 100.0)),
 }
 
 
@@ -285,7 +286,7 @@ def monte_carlo(f: Formulation, uncertainties: dict, n: int = 2000, seed: int | 
     for var in active:
         if var not in VARIABLES:
             raise ValueError(f"Cannot vary {var!r}")
-    floors = {"aspect_ratio": 1.0, "defect_fraction": 0.0, "solute_radius": 0.0,
+    floors = {"aspect_ratio": 1.0, "dilution_factor": 1.0, "defect_fraction": 0.0, "solute_radius": 0.0,
               "outer_layer": 0.0, "interlamellar_water": 0.0}
     draws = {}
     for var, sd in active.items():
@@ -369,6 +370,74 @@ def batch_predict(table: pd.DataFrame, base: Formulation, default_cv: float = 0.
         out["difference"] = out["experimental_ee"] - out["predicted_ee"]
     out["notes"] = notes
     return out
+
+
+@dataclass
+class Calibration:
+    variable: str
+    value: float
+    rmse_before: float
+    rmse_after: float
+    table: pd.DataFrame   # batch table predicted with the calibrated value
+
+
+def calibrate(table: pd.DataFrame, base: Formulation, variable: str, bounds=None,
+              default_cv: float = 0.2) -> Calibration:
+    """Fit one input, shared by all rows, to a table of measured EE values.
+
+    Finds the value of ``variable`` that minimises the root-mean-square
+    difference between predicted and measured EE over every row that has an
+    ``experimental_ee``.  A column of that variable in the table is ignored.
+    """
+    if "experimental_ee" not in table.columns or table["experimental_ee"].notna().sum() < 1:
+        raise ValueError("Calibration needs an 'experimental_ee' column with measured values")
+    if variable not in VARIABLES:
+        raise ValueError(f"Cannot vary {variable!r}")
+    lo, hi = bounds if bounds is not None else VARIABLES[variable][2]
+    work = table.drop(columns=[c for c in (variable, "size_sd" if variable == "cv" else None)
+                               if c in table.columns])
+    cv = default_cv
+
+    def rmse(value):
+        nonlocal cv
+        if variable == "cv":
+            out = batch_predict(work, base, float(value))
+        else:
+            out = batch_predict(work, set_value(base, variable, value, hold_cv=False), cv)
+        diff = (out["experimental_ee"] - out["predicted_ee"]).dropna()
+        return float(np.sqrt(np.mean(diff ** 2))) if len(diff) else np.inf
+
+    before = batch_predict(table, base, default_cv)
+    diff0 = (before["experimental_ee"] - before["predicted_ee"]).dropna()
+    best = optimize.minimize_scalar(rmse, bounds=(lo, hi), method="bounded",
+                                    options={"xatol": 1e-6 * max(abs(hi), 1.0)})
+    value = float(best.x)
+    if variable == "cv":
+        fitted = batch_predict(work, base, value)
+    else:
+        fitted = batch_predict(work, set_value(base, variable, value, hold_cv=False), cv)
+    return Calibration(variable, value, float(np.sqrt(np.mean(diff0 ** 2))), float(best.fun), fitted)
+
+
+def compare(scenarios: dict) -> pd.DataFrame:
+    """Side-by-side results for named formulations (``{name: Formulation}``)."""
+    rows = []
+    for name, f in scenarios.items():
+        r = predict(f)
+        rows.append({
+            "scenario": name, "ee": r.ee, "entrapment": r.entrapment,
+            "internal_volume": r.internal_volume, "total_vesicles": r.total_vesicles,
+            "volume_fraction": r.vesicle_volume_fraction,
+            "lipids_per_vesicle": r.lipids_per_vesicle,
+            "number_mean_size": r.number_mean_size, "warnings": len(r.warnings),
+        })
+    return pd.DataFrame(rows)
+
+
+def differences(a: Formulation, b: Formulation) -> dict:
+    """Inputs that differ between two formulations: ``{field: (a, b)}``."""
+    da, db = a.to_dict(), b.to_dict()
+    return {k: (da[k], db[k]) for k in da if da[k] != db[k]}
 
 
 def agreement(predicted, observed) -> dict:

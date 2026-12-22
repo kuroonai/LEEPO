@@ -1,3 +1,5 @@
+* [ ] 
+
 # LEEPO — Liposome Encapsulation Efficiency Predictor & Optimizer
 
 LEEPO predicts how much of a hydrophilic drug ends up inside liposomes after passive loading,
@@ -29,13 +31,14 @@ leepo gui
 
 | Tab | What you can do |
 | --- | --- |
-| **Prediction** | EE%, trapped volume, vesicle count, entrapment (µL/µmol), lipids per vesicle and vesicle volume fraction; a chart of which vesicle sizes hold the trapped volume; comparison with the plain published model and with a monodisperse estimate; comparison with a measured EE and what a difference suggests; drug payload per sample and per vesicle. |
+| **Prediction** | EE%, a bar showing where the sample volume is (trapped, membrane, outside), trapped volume, vesicle count, entrapment (µL/µmol), lipids per vesicle and vesicle volume fraction; the EE ceiling set by vesicle packing; a chart of which vesicle sizes hold the trapped volume; comparison with the plain published model and with a monodisperse estimate; comparison with a measured EE; drug payload per sample and per vesicle, including the share of vesicles that hold no drug molecule at all. |
+| **Compare scenarios** | Save any number of formulations side by side, see their results and exactly which inputs differ, and load any of them back. |
 | **Sensitivity** | Which inputs matter most for this formulation (±x % tornado chart and elasticities), a sweep of any one input, and a contour map of any two. |
 | **Factorial screening** | The paper's spreadsheet, extended: a simulated full-factorial design over any of nine inputs, EE filter, main-effects plot, multiple linear regression with coefficients, standard errors, t, p-values and an ANOVA table. |
 | **Solve & calibrate** | Find the value of one input that gives a target EE — for design ("what size do I need for 50 %?") or calibration ("what molecular area explains my measurement?"). |
 | **Uncertainty** | Give each input a standard deviation and get the resulting spread of the EE (median, 95 % interval) by Monte Carlo sampling. |
-| **Batch & validation** | Predict a whole CSV table of formulations; if it contains measured EE values you get a parity plot, R², RMSE and bias. The paper's two data sets are built in. |
-| **Reference data** | Bilayer thicknesses and Langmuir-trough molecular areas from the paper, one click to use them, and a mixing calculator for lipid blends. |
+| **Batch & validation** | Predict a whole CSV table of formulations; if it contains measured EE values you get a parity plot, R², RMSE and bias, and you can fit one shared input (for example the molecular area) to all the measurements at once. The paper's two data sets are built in. |
+| **Reference data** | A cited library of measured values: 34 lipids (molecular weight, transition temperature, charge), 55 bilayer structures (area per lipid and thickness by temperature and phase), 32 solutes (molecular weight and, where measured, hydrodynamic radius) and PEG layer thicknesses, plus the tables of Xu et al. A composition builder turns a lipid recipe and a temperature into the mean molecular weight, area and thickness and sends them to the inputs. |
 
 Every table and result can be downloaded as CSV, and a formulation can be saved to and loaded
 from a JSON file.
@@ -49,7 +52,7 @@ All options default to the published model; change only what applies to your sam
   vesicles. You choose what the measured size means for an ellipsoid: hydrodynamic diameter
   (DLS/NTA), equal-volume or equal-area sphere, or the longest or shortest dimension.
 - **Size distribution** — log-normal in the paper's convention, an exact log-normal, normal,
-  monodisperse, or your own measured histogram. The width can be entered as SD, PDI or CV.
+  bimodal (two populations), monodisperse, or your own measured histogram. The width can be entered as SD, PDI or CV.
 - **Size weighting** — the model counts vesicles, so it needs a number-weighted distribution.
   If your sizes are intensity- or volume-weighted (typical DLS output), LEEPO converts them.
 - **Multilamellar vesicles** — number of bilayers and the water gap between them.
@@ -60,11 +63,26 @@ All options default to the published model; change only what applies to your sam
 - **EE basis** — trapped volume over the whole sample volume (as in the paper) or over the
   aqueous volume only.
 - **Bilayer defects** — an empirical option: a fraction of the vesicles has a thinner bilayer.
+- **Dilution after formation** — vesicles that closed in a concentrated dispersion and were
+  then diluted with drug-free buffer keep what they trapped.
 - **Numerical grid** — automatic, or set the size range and number of points yourself (the
   original spreadsheet used 1–1000 nm in 1 nm steps).
 
 LEEPO also checks the result against physical limits: if the predicted vesicles would occupy
 more of the sample than spheres can pack into (about 64 %), it says so.
+
+## Reference library
+
+`leepo.library` holds the measured values behind the *Reference data* tab. Every row names its
+source (journal article with DOI, supplier data sheet, or PubChem), and `library.sources()`
+lists them all. Nothing is estimated: where no measured value was found the cell is empty, and
+bilayer structures are interpolated only between measurements from the same study, never
+extrapolated.
+
+One thing to know before using it: areas per lipid measured by scattering on fluid bilayers
+(about 0.60–0.72 nm²) are much larger than the Langmuir-trough areas (0.38–0.40 nm²) with which
+Xu et al. validated the model, and the predicted EE is proportional to the area. If you have a
+measured EE for a similar formulation, calibrate the area against it.
 
 ## Command line
 
@@ -90,6 +108,10 @@ print(r.ee, r.internal_volume, r.total_vesicles)     # 32.13 %, 0.964 mL, 5.52e1
 
 ellipsoid = predict(f.with_(shape="prolate", aspect_ratio=2.0))
 needed = analysis.solve_for(f, "lipid_conc", target_ee=50)
+
+from leepo import library
+mix = library.mixture([("POPC", 70), ("Cholesterol", 30)], temperature=25)
+print(mix["mean_mw"], mix["mean_area_nm2"], mix["mean_thickness_nm"])   # 648.0, 0.5435, 3.945
 ```
 
 ## How the model works
@@ -146,7 +168,7 @@ mg/g rather than as a molar concentration.
 If you use LEEPO, please cite the model it is built on:
 
 > Xu X., Khan M.A., Burgess D.J. Predicting hydrophilic drug encapsulation inside unilamellar
-> liposomes. *Int. J. Pharm.* 423 (2012) 410–418. <https://doi.org/10.1016/j.ijpharm.2011.12.019>
+> liposomes. *Int. J. Pharm.* 423 (2012) 410–418. [https://doi.org/10.1016/j.ijpharm.2011.12.019](https://doi.org/10.1016/j.ijpharm.2011.12.019)
 
 ## License
 

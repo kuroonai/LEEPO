@@ -13,6 +13,7 @@ DISTRIBUTIONS = {
     "lognormal-xu": "Log-normal, Xu et al. 2012 convention (median = mean size, shape = SD / mean)",
     "lognormal": "Log-normal, exact (arithmetic mean and SD as entered)",
     "normal": "Normal (Gaussian), truncated at zero",
+    "bimodal": "Bimodal log-normal (two vesicle populations)",
     "monodisperse": "Monodisperse (every vesicle has the mean size)",
     "custom": "Custom measured histogram (size / frequency table)",
 }
@@ -57,13 +58,18 @@ def trapezoid_weights(x: np.ndarray) -> np.ndarray:
 
 
 def auto_range(distribution: str, mean: float, sd: float, weighting_exp: float = 0.0,
-               custom_sizes=None) -> tuple[float, float]:
+               custom_sizes=None, second=None) -> tuple[float, float]:
     """A size window (nm) wide enough to hold the whole distribution.
 
     The upper limit leaves room for the D^3 volume weighting, and the lower
     one for the conversion of a volume/intensity-weighted measurement to a
     number-weighted one (which shifts the distribution to smaller sizes).
     """
+    if distribution == "bimodal":
+        mean2, sd2, _ = second
+        lo1, hi1 = auto_range("lognormal-xu", mean, max(sd, 1e-6 * mean), weighting_exp)
+        lo2, hi2 = auto_range("lognormal-xu", mean2, max(sd2, 1e-6 * mean2), weighting_exp)
+        return min(lo1, lo2), max(hi1, hi2)
     if distribution == "monodisperse" or sd <= 0:
         return mean, mean
     if distribution == "custom":
@@ -79,11 +85,22 @@ def auto_range(distribution: str, mean: float, sd: float, weighting_exp: float =
 
 
 def measured_pdf(x: np.ndarray, distribution: str, mean: float, sd: float,
-                 custom_sizes=None, custom_freqs=None) -> np.ndarray:
-    """Un-normalised density of the distribution *as measured* on grid ``x``."""
+                 custom_sizes=None, custom_freqs=None, second=None) -> np.ndarray:
+    """Un-normalised density of the distribution *as measured* on grid ``x``.
+
+    ``second`` is ``(mean, sd, fraction)`` of the second population of a
+    bimodal distribution; both populations use the Xu log-normal convention.
+    """
     x = np.asarray(x, dtype=float)
     if distribution not in DISTRIBUTIONS:
         raise ValueError(f"Unknown distribution {distribution!r}; choose one of {tuple(DISTRIBUTIONS)}")
+    if distribution == "bimodal":
+        if second is None:
+            raise ValueError("A bimodal distribution needs the second population")
+        mean2, sd2, frac2 = second
+        first = measured_pdf(x, "lognormal-xu", mean, max(sd, 1e-6 * mean))
+        other = measured_pdf(x, "lognormal-xu", mean2, max(sd2, 1e-6 * mean2))
+        return (1.0 - frac2) * first + frac2 * other
     if distribution == "monodisperse" or (sd <= 0 and distribution != "custom"):
         return np.ones_like(x)
     if distribution == "custom":
@@ -104,14 +121,14 @@ def measured_pdf(x: np.ndarray, distribution: str, mean: float, sd: float,
 
 
 def number_pdf(x: np.ndarray, distribution: str, mean: float, sd: float,
-               weighting_exp: float = 0.0, custom_sizes=None, custom_freqs=None):
+               weighting_exp: float = 0.0, custom_sizes=None, custom_freqs=None, second=None):
     """Normalised number-weighted density on ``x`` and its quadrature weights.
 
     Returns ``(pdf, w)`` with ``sum(pdf * w) == 1``.
     """
     x = np.asarray(x, dtype=float)
     w = trapezoid_weights(x)
-    p = measured_pdf(x, distribution, mean, sd, custom_sizes, custom_freqs)
+    p = measured_pdf(x, distribution, mean, sd, custom_sizes, custom_freqs, second)
     if weighting_exp:
         # measured ~ number * D^n  ->  number ~ measured / D^n  (scaled for stability)
         p = p * (x / x.max()) ** (-weighting_exp)

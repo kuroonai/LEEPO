@@ -20,9 +20,10 @@ except ImportError:  # running from a source checkout without installing
 
 from leepo import __version__, analysis as an, data  # noqa: E402
 from leepo import distributions as dist  # noqa: E402
+from leepo import library as lib  # noqa: E402
 from leepo.geometry import SIZE_DEFINITIONS  # noqa: E402
 from leepo.model import (DEFECT_WEIGHTINGS, EE_BASES, Formulation, mg_per_ml_to_mM,  # noqa: E402
-                         monodisperse, payload, predict, published_model)
+                         monodisperse, packing_limit, payload, predict, published_model)
 
 BLUE, ORANGE, AQUA, GREY = "#257de0", "#f47230", "#00b894", "#9aa0a6"
 SEQUENTIAL = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
@@ -47,6 +48,73 @@ SHAPE_LABELS = {"sphere": "Sphere", "prolate": "Prolate ellipsoid (rugby ball)",
 
 st.set_page_config(page_title="LEEPO - liposome encapsulation", page_icon="🧪", layout="wide")
 
+INK, MUTED, PAGE, PANEL, RULE = "#17212e", "#5b6776", "#eef1f5", "#ffffff", "#d7dde5"
+STYLE = f"""
+<style>
+.stApp, [data-testid="stAppViewContainer"] {{ background: {PAGE}; color: {INK}; }}
+[data-testid="stHeader"] {{ background: transparent; }}
+[data-testid="stMainBlockContainer"] {{ padding: 1.1rem 1.6rem 2rem; max-width: 1480px; }}
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {{ gap: 0.65rem; }}
+
+[data-testid="stSidebar"] {{ background: {PANEL}; border-right: 1px solid {RULE}; }}
+[data-testid="stSidebarHeader"] {{ padding: 0.2rem 0.6rem 0; height: 1.6rem; min-height: 0; }}
+[data-testid="stSidebarUserContent"] {{ padding: 0 1rem 1.5rem; }}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap: 0.45rem; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: #f7f9fb; }}
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{ font-size: 0.82rem; color: {MUTED}; }}
+[data-testid="stSidebar"] [data-testid="stNumberInputStepDown"],
+[data-testid="stSidebar"] [data-testid="stNumberInputStepUp"] {{ display: none; }}
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] input {{ padding: 0.3rem 0.6rem; min-height: 2.1rem;
+    font-variant-numeric: tabular-nums; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary {{ padding: 0.3rem 0.6rem; }}
+[data-testid="stSidebar"] [data-testid="stExpanderDetails"] {{ padding: 0.5rem 0.7rem 0.7rem; }}
+
+h1, h2, h3 {{ color: {INK}; letter-spacing: -0.01em; }}
+[data-testid="stMainBlockContainer"] h3 {{ font-size: 1.02rem; font-weight: 650; line-height: 1.3;
+    padding: 0.5rem 0 0.3rem; }}
+[data-testid="stCaptionContainer"] {{ color: {MUTED}; }}
+[data-testid="stMainBlockContainer"] [data-testid="stMarkdownContainer"] p {{ max-width: 78ch; }}
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] p {{ max-width: none; }}
+
+[data-testid="stExpander"] details {{ background: {PANEL}; border: 1px solid {RULE}; border-radius: 6px; }}
+[data-testid="stExpander"] summary {{ padding: 0.4rem 0.75rem; }}
+[data-testid="stExpander"] summary p {{ font-weight: 600; font-size: 0.9rem; }}
+[data-testid="stPlotlyChart"] {{ background: {PANEL}; border: 1px solid {RULE}; border-radius: 6px;
+    padding: 0.35rem 0.5rem 0.2rem; }}
+[data-testid="stAlert"] {{ padding: 0.55rem 0.8rem; border-radius: 6px; }}
+[data-testid="stAlert"] p {{ font-size: 0.88rem; max-width: none; }}
+
+.stTabs [data-baseweb="tab-list"] {{ gap: 0.1rem; border-bottom: 1px solid {RULE}; }}
+.stTabs [data-baseweb="tab"] {{ height: 2.3rem; padding: 0 0.8rem; }}
+.stTabs [data-baseweb="tab"] p {{ font-size: 0.9rem; font-weight: 550; }}
+.stTabs [data-baseweb="tab-panel"] {{ padding-top: 0.9rem; }}
+
+[data-testid="stMetric"] {{ background: {PANEL}; border: 1px solid {RULE}; border-radius: 6px;
+    padding: 0.5rem 0.75rem 0.55rem; }}
+[data-testid="stMetricLabel"] p {{ font-size: 0.76rem; color: {MUTED}; white-space: normal; line-height: 1.2; }}
+[data-testid="stMetricValue"] {{ font-size: 1.18rem; font-weight: 650; color: {INK};
+    font-variant-numeric: tabular-nums; line-height: 1.35; }}
+
+.st-key-lp_result {{ background: {PANEL}; border: 1px solid {RULE}; border-left: 4px solid {ORANGE};
+    border-radius: 6px; padding: 0.8rem 1rem 0.9rem; }}
+.st-key-lp_result [data-testid="stMetric"] {{ border: 0; padding: 0; background: transparent; }}
+.st-key-lp_ee [data-testid="stMetricValue"] {{ font-size: 2.5rem; font-weight: 700; line-height: 1.1; }}
+.st-key-lp_ee [data-testid="stMetricLabel"] p {{ font-size: 0.85rem; }}
+
+.lp-brand {{ font-size: 1.45rem; font-weight: 750; letter-spacing: 0.04em; color: {INK}; line-height: 1; }}
+.lp-brand-sub {{ font-size: 0.76rem; color: {MUTED}; margin: 0.2rem 0 0.5rem; }}
+.lp-status {{ font-size: 0.86rem; color: {MUTED}; margin: 0 0 0.1rem; }}
+.lp-status b {{ color: {INK}; font-weight: 650; font-variant-numeric: tabular-nums; }}
+.lp-bar {{ display: flex; height: 22px; border-radius: 4px; overflow: hidden; gap: 2px; background: {PANEL}; }}
+.lp-bar span {{ display: block; height: 100%; min-width: 2px; }}
+.lp-bar-title {{ font-size: 0.8rem; color: {MUTED}; margin-bottom: 0.3rem; }}
+.lp-key {{ display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin-top: 0.4rem; font-size: 0.82rem;
+    color: {INK}; font-variant-numeric: tabular-nums; }}
+.lp-key i {{ display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.35rem; }}
+</style>
+"""
+
 
 # ------------------------------------------------------------------------------ state
 def load_into_state(f: Formulation) -> None:
@@ -66,7 +134,7 @@ def load_into_state(f: Formulation) -> None:
 
 
 UI_DEFAULTS = {"ui_custom_text": "", "ui_lipid_mw": 750.0, "ui_conc_mg": 90.0, "ui_pdi": 0.04,
-               "ui_cv_pct": 20.0}
+               "ui_cv_pct": 20.0, "ui_pay_drug_mw": 0.0, "ui_pay_lipid_mw": 0.0}
 
 
 def init_state() -> None:
@@ -83,7 +151,7 @@ def init_state() -> None:
     # Streamlit forgets the value of a widget that is not drawn (e.g. the aspect ratio
     # while the shape is "sphere"); re-assigning keeps every input alive.
     for name in list(ss.keys()):
-        if name.startswith(("f_", "ui_conc", "ui_lipid", "ui_pdi", "ui_cv", "ui_spread",
+        if name.startswith(("f_", "ui_conc", "ui_lipid", "ui_pdi", "ui_cv", "ui_spread", "ui_pay",
                             "ui_grid", "ui_custom_text")):
             ss[name] = ss[name]
 
@@ -106,6 +174,33 @@ def cb_upload():
 def cb_set(**values):
     for key, value in values.items():
         st.session_state[key] = value
+
+
+def cb_set_variable(variable: str, value: float):
+    """Write a solved/fitted value of an analysis variable into the inputs."""
+    ss = st.session_state
+    if variable == "cv":
+        ss["ui_spread_mode"] = "CV (%)"
+        ss["ui_cv_pct"] = float(value) * 100.0
+    else:
+        ss[f"f_{variable}"] = float(value)
+        if variable == "aspect_ratio" and ss.get("f_shape") == "sphere":
+            ss["f_shape"] = "prolate"
+
+
+def cb_scenario_add():
+    ss = st.session_state
+    name = (ss.get("ui_scn_name") or "").strip() or f"Scenario {len(ss['ui_scenarios']) + 1}"
+    ss["ui_scenarios"][name] = ss["ui_current"]
+    ss["ui_scn_name"] = ""
+
+
+def cb_scenario_remove(name: str):
+    st.session_state["ui_scenarios"].pop(name, None)
+
+
+def cb_scenario_load(name: str):
+    load_into_state(Formulation.from_dict(st.session_state["ui_scenarios"][name]))
 
 
 def cb_apply_solution():
@@ -131,8 +226,10 @@ def parse_table(text: str):
 
 
 # ---------------------------------------------------------------------------- helpers
-def show(fig: go.Figure, height: int = 380) -> None:
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10),
+def show(fig: go.Figure, height: int = 330) -> None:
+    fig.update_layout(height=height, margin=dict(l=8, r=8, t=30, b=8),
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      font=dict(size=12, color=INK),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
                       hoverlabel=dict(namelength=-1))
     st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
@@ -197,8 +294,9 @@ def default_range(f: Formulation, variable: str):
 def sidebar() -> Formulation:
     ss = st.session_state
     sb = st.sidebar
-    sb.title("LEEPO")
-    sb.caption(f"Liposome Encapsulation Efficiency Predictor & Optimizer · v{__version__}")
+    sb.markdown(f'<div class="lp-brand">LEEPO</div><div class="lp-brand-sub">Liposome encapsulation '
+                f'efficiency predictor and optimizer, version {__version__}</div>',
+                unsafe_allow_html=True)
 
     with sb.expander("Presets, save & load"):
         st.selectbox("Example formulations", list(PRESETS), key="ui_preset")
@@ -213,9 +311,12 @@ def sidebar() -> Formulation:
         unit = st.radio("Lipid concentration unit", ["mM", "mg/mL"], horizontal=True,
                         key="ui_conc_unit")
         if unit == "mM":
-            st.number_input("Total lipid concentration (mM)", min_value=0.001, step=5.0,
+            c1, c2 = st.columns(2, vertical_alignment="bottom")
+            c1.number_input("Lipid (mM)", min_value=0.001, step=5.0,
                             format="%.3f", key="f_lipid_conc",
-                            help="All bilayer-forming molecules, including cholesterol.")
+                            help="Total concentration of all bilayer-forming molecules, including "
+                                 "cholesterol. The sample volume does not change the EE; it "
+                                 "scales the vesicle number and the volumes.")
             conc = ss["f_lipid_conc"]
         else:
             c1, c2 = st.columns(2)
@@ -224,14 +325,16 @@ def sidebar() -> Formulation:
                             help="Mole-fraction-weighted mean molecular weight of the lipid mixture.")
             conc = mg_per_ml_to_mM(ss["ui_conc_mg"], ss["ui_lipid_mw"])
             st.caption(f"= {conc:.2f} mM")
-        st.number_input("Sample volume (mL)", min_value=0.001, step=0.5, format="%.3f",
-                        key="f_volume",
-                        help="Does not change the EE; it scales vesicle number and volumes.")
-        st.number_input("Lipid molecular area (nm²)", min_value=0.05, max_value=3.0, step=0.005,
+            c2 = st.container()
+        c2.number_input("Volume (mL)", min_value=0.001, step=0.5, format="%.3f",
+                        key="f_volume")
+        c1, c2 = st.columns(2, vertical_alignment="bottom")
+        c1.number_input("Area (nm²)", min_value=0.05, max_value=3.0, step=0.005,
                         format="%.4f", key="f_lipid_area",
                         help="Mean membrane area per lipid molecule in the mixture "
-                             "(1 nm² = 100 Å²). Measured values are in the Reference data tab.")
-        st.number_input("Bilayer thickness (nm)", min_value=0.5, max_value=20.0, step=0.1,
+                             "(1 nm² = 100 Å²). Measured areas and bilayer thicknesses are in "
+                             "the Reference data tab.")
+        c2.number_input("Bilayer (nm)", min_value=0.5, max_value=20.0, step=0.1,
                         format="%.2f", key="f_bilayer_thickness")
 
     with sb.expander("Vesicle size", expanded=True):
@@ -273,6 +376,16 @@ def sidebar() -> Formulation:
                                     key="ui_cv_pct")
                     sd = ss["f_mean_size"] * ss["ui_cv_pct"] / 100.0
                     st.caption(f"SD = {sd:.2f} nm")
+        if distribution == "bimodal":
+            st.caption("Second population")
+            c1, c2 = st.columns(2)
+            c1.number_input("Mean size (nm)", min_value=1.0, step=10.0, format="%.2f",
+                            key="f_mean_size2")
+            c2.number_input("SD (nm)", min_value=0.0, step=5.0, format="%.2f", key="f_size_sd2")
+            st.slider("Share of vesicles in the second population", 0.0, 1.0, step=0.01,
+                      key="f_fraction2",
+                      help="As a share of the measured signal (number, volume or intensity, "
+                           "as chosen below).")
         if distribution != "monodisperse":
             st.selectbox("The size data are weighted by", list(WEIGHTING_LABELS), key="f_weighting",
                          format_func=WEIGHTING_LABELS.get,
@@ -289,9 +402,11 @@ def sidebar() -> Formulation:
     with sb.expander("Vesicle shape"):
         st.selectbox("Shape", list(SHAPE_LABELS), key="f_shape", format_func=SHAPE_LABELS.get)
         if ss["f_shape"] != "sphere":
-            st.number_input("Aspect ratio (long / short axis)", min_value=1.0, max_value=50.0,
-                            step=0.1, format="%.2f", key="f_aspect_ratio")
-            st.number_input("Aspect-ratio spread (SD)", min_value=0.0, max_value=10.0, step=0.05,
+            c1, c2 = st.columns(2, vertical_alignment="bottom")
+            c1.number_input("Aspect ratio", min_value=1.0, max_value=50.0,
+                            step=0.1, format="%.2f", key="f_aspect_ratio",
+                            help="Long axis ÷ short axis.")
+            c2.number_input("Its spread (SD)", min_value=0.0, max_value=10.0, step=0.05,
                             format="%.2f", key="f_aspect_ratio_sd",
                             help="0 = every ellipsoidal vesicle has the same aspect ratio. "
                                  "Otherwise a normal spread, cut off at 1 (a sphere).")
@@ -330,6 +445,15 @@ def sidebar() -> Formulation:
             st.selectbox("Defects are", list(DEFECT_WEIGHTINGS), key="f_defect_weighting",
                          format_func=DEFECT_WEIGHTINGS.get)
 
+    with sb.expander("Process"):
+        st.number_input("Dilution after the vesicles formed (×)", min_value=1.0, step=1.0,
+                        format="%.2f", key="f_dilution_factor",
+                        help="Final volume ÷ volume in which the vesicles closed. Vesicles made "
+                             "in a concentrated dispersion (e.g. reverse-phase evaporation) and "
+                             "then diluted with drug-free buffer keep what they trapped. Enter "
+                             "the FINAL lipid concentration and sample volume above. 1 = no "
+                             "dilution.")
+
     with sb.expander("Numerical settings"):
         st.checkbox("Choose the size range automatically", key="ui_grid_auto")
         if not ss["ui_grid_auto"]:
@@ -355,25 +479,63 @@ def sidebar() -> Formulation:
 
 
 # -------------------------------------------------------------------------------- tabs
+def volume_bar(f: Formulation, r) -> str:
+    """One bar for the whole sample: trapped water, membrane, everything outside."""
+    trapped = min(max(r.internal_volume / f.volume, 0.0), 1.0)
+    membrane = min(max(r.membrane_volume / f.volume, 0.0), 1.0 - trapped)
+    outside = max(1.0 - trapped - membrane, 0.0)
+    parts = [("Trapped inside vesicles", trapped, ORANGE), ("Membrane", membrane, "#5b6776"),
+             ("Outside the vesicles", outside, "#cfd6df")]
+    bar = "".join(f'<span style="width:{100 * v:.3f}%;background:{c}"></span>'
+                  for _, v, c in parts if v > 0)
+    key = "".join(f'<span><i style="background:{c}"></i>{name} {100 * v:.1f} %</span>'
+                  for name, v, c in parts)
+    return (f'<div class="lp-bar-title">Where the {f.volume:g} mL of sample is</div>'
+            f'<div class="lp-bar" role="img" aria-label="Sample volume split">{bar}</div>'
+            f'<div class="lp-key">{key}</div>')
+
+
+def status_line(f: Formulation, r) -> None:
+    shape = "spheres" if f.shape == "sphere" else f"{f.shape} ellipsoids ({f.aspect_ratio:g}:1)"
+    size = (f"{f.mean_size:g} nm" if f.distribution == "monodisperse"
+            else f"{f.mean_size:g} ± {f.size_sd:.3g} nm")
+    st.markdown(f'<div class="lp-status">Current formulation: <b>{size}</b> {shape}, '
+                f'<b>{f.lipid_conc:g} mM</b> lipid, area <b>{f.lipid_area:g} nm²</b>, bilayer '
+                f'<b>{f.bilayer_thickness:g} nm</b>. Predicted EE <b>{r.ee:.2f} %</b></div>',
+                unsafe_allow_html=True)
+
+
 def tab_prediction(f: Formulation, r) -> None:
-    c = st.columns(4)
-    c[0].metric("Encapsulation efficiency", f"{r.ee:.2f} %")
-    c[1].metric("Internal (trapped) volume", f"{r.internal_volume:.4g} mL",
-                help=f"of {f.volume:g} mL sample")
-    c[2].metric("Vesicles in sample", f"{r.total_vesicles:.3e}",
-                help=f"{r.vesicles_per_ml:.3e} per mL")
-    c[3].metric("Entrapment", f"{r.entrapment:.3f} µL/µmol", help="Trapped volume per µmol lipid")
-    c = st.columns(4)
-    c[0].metric("Not encapsulated", f"{100 - r.ee:.2f} %")
-    c[1].metric("Lipids per vesicle (mean)", f"{r.lipids_per_vesicle:,.0f}")
-    c[2].metric("Vesicle volume fraction", f"{r.vesicle_volume_fraction:.1%}",
-                help="Share of the sample occupied by vesicles (membrane + interior). Separate "
-                     "spheres cannot pack above about 64 %.")
-    c[3].metric("Number-mean size", f"{r.number_mean_size:.1f} nm",
-                help=f"Number SD {r.number_sd_size:.1f} nm; the average trapped microlitre sits "
-                     f"in vesicles of {r.volume_mean_size:.1f} nm.")
+    with st.container(key="lp_result"):
+        a, b = st.columns([1, 3], vertical_alignment="center")
+        with a.container(key="lp_ee"):
+            st.metric("Encapsulation efficiency", f"{r.ee:.2f} %")
+        b.markdown(volume_bar(f, r), unsafe_allow_html=True)
+        c = st.columns(6)
+        c[0].metric("Trapped volume", f"{r.internal_volume:.4g} mL",
+                    help=f"of {f.volume:g} mL sample")
+        c[1].metric("Vesicles in sample", f"{r.total_vesicles:.3e}",
+                    help=f"{r.vesicles_per_ml:.3e} per mL")
+        c[2].metric("Entrapment", f"{r.entrapment:.3f} µL/µmol",
+                    help="Trapped volume per µmol lipid")
+        c[3].metric("Lipids per vesicle", f"{r.lipids_per_vesicle:,.0f}", help="Mean over vesicles")
+        c[4].metric("Vesicle volume fraction", f"{r.vesicle_volume_fraction:.1%}",
+                    help="Share of the sample occupied by vesicles (membrane + interior). "
+                         "Separate spheres cannot pack above about 64 %.")
+        c[5].metric("Number-mean size", f"{r.number_mean_size:.1f} nm",
+                    help=f"Number SD {r.number_sd_size:.1f} nm; the average trapped microlitre "
+                         f"sits in vesicles of {r.volume_mean_size:.1f} nm.")
     for w in r.warnings:
         st.warning(w)
+    try:
+        lim = packing_limit(f)
+        if lim["lipid_conc"] > f.lipid_conc * f.dilution_factor:
+            st.caption(f"Ceiling for these vesicles: adding lipid can raise the EE to about "
+                       f"**{lim['ee']:.0f} %**, reached at {lim['lipid_conc']:.0f} mM lipid, where "
+                       f"the vesicles fill {lim['max_volume_fraction']:.0%} of the volume and "
+                       "cannot pack any closer. Beyond that, only larger vesicles help.")
+    except ValueError:
+        pass
 
     left, right = st.columns([3, 2])
     with left:
@@ -429,10 +591,14 @@ def tab_prediction(f: Formulation, r) -> None:
                    "concentrated inside and outside the vesicles (passive loading).")
         c1, c2, c3 = st.columns(3)
         dconc = c1.number_input("Drug concentration (mg/mL)", min_value=0.0, value=1.0, step=0.5)
-        dmw = c2.number_input("Drug MW (g/mol)", min_value=0.0, value=0.0, step=10.0,
-                              help="Optional: enables molecules per vesicle.")
-        lmw = c3.number_input("Mean lipid MW (g/mol)", min_value=0.0, value=0.0, step=10.0,
-                              help="Optional: enables the drug-to-lipid weight ratio.")
+        dmw = c2.number_input("Drug MW (g/mol)", min_value=0.0, step=10.0, key="ui_pay_drug_mw",
+                              help="Optional: enables molecules per vesicle and the share of "
+                                   "vesicles that contain no drug molecule. Can be set from the "
+                                   "solute library in the Reference data tab.")
+        lmw = c3.number_input("Mean lipid MW (g/mol)", min_value=0.0, step=10.0,
+                              key="ui_pay_lipid_mw",
+                              help="Optional: enables the drug-to-lipid weight ratio. Can be set "
+                                   "from the composition builder in the Reference data tab.")
         pay = payload(r, dconc, dmw or None, lmw or None)
         table(pd.DataFrame({"Quantity": list(pay), "Value": [f"{v:.5g}" for v in pay.values()]}))
 
@@ -446,6 +612,93 @@ def tab_prediction(f: Formulation, r) -> None:
                            "text/csv", width="stretch")
         c2.download_button("Download per-size table (CSV)", csv_bytes(profile),
                            "leepo_size_profile.csv", "text/csv", width="stretch")
+
+
+FIELD_LABELS = {
+    "lipid_conc": "Lipid concentration (mM)", "volume": "Sample volume (mL)",
+    "lipid_area": "Lipid molecular area (nm²)", "bilayer_thickness": "Bilayer thickness (nm)",
+    "mean_size": "Mean size (nm)", "size_sd": "Size SD (nm)", "distribution": "Size distribution",
+    "weighting": "Size weighting", "weighting_exponent": "Weighting exponent",
+    "custom_sizes": "Histogram sizes", "custom_freqs": "Histogram frequencies",
+    "mean_size2": "2nd population mean (nm)", "size_sd2": "2nd population SD (nm)",
+    "fraction2": "2nd population share", "shape": "Shape", "aspect_ratio": "Aspect ratio",
+    "aspect_ratio_sd": "Aspect-ratio SD", "nonspherical_fraction": "Ellipsoidal fraction",
+    "size_definition": "Size definition", "lamellarity": "Lamellarity",
+    "interlamellar_water": "Inter-lamellar water (nm)", "outer_layer": "Outer layer (nm)",
+    "defect_fraction": "Defect fraction", "defect_thickness_ratio": "Defect thickness ratio",
+    "defect_weighting": "Defect weighting", "solute_radius": "Solute radius (nm)",
+    "ee_basis": "EE basis", "dilution_factor": "Dilution (×)", "size_min": "Grid min (nm)",
+    "size_max": "Grid max (nm)", "grid_points": "Grid points",
+}
+
+
+def tab_compare(f: Formulation, r) -> None:
+    ss = st.session_state
+    st.markdown(
+        "Keep several formulations side by side. Set up a formulation in the sidebar, give it a "
+        "name and add it; then change the inputs and add the next one.")
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    c1.text_input("Name for the current formulation", key="ui_scn_name",
+                  placeholder="e.g. 100 nm extruded, 80 mM")
+    c2.button("Add current formulation", on_click=cb_scenario_add, width="stretch", type="primary")
+    saved = ss["ui_scenarios"]
+    if not saved:
+        st.info("No scenarios saved yet.")
+        return
+    scenarios = {name: Formulation.from_dict(d) for name, d in saved.items()}
+    if ss["ui_current"] not in saved.values():
+        scenarios["(current inputs)"] = f
+    try:
+        df = an.compare(scenarios)
+    except ValueError as exc:
+        st.error(str(exc))
+        return
+    colors = [GREY if n == "(current inputs)" else BLUE for n in df["scenario"]]
+    fig = go.Figure(go.Bar(x=df["scenario"], y=df["ee"], marker_color=colors, width=0.55,
+                           text=[f"{v:.1f} %" for v in df["ee"]], textposition="outside",
+                           hovertemplate="%{x}<br>EE %{y:.2f} %<extra></extra>"))
+    fig.update_layout(yaxis_title="Predicted EE (%)", yaxis_range=[0, df["ee"].max() * 1.2 + 1],
+                      showlegend=False)
+    show(fig, height=340)
+    shown = df.rename(columns={
+        "scenario": "Scenario", "ee": "EE (%)", "entrapment": "Entrapment (µL/µmol)",
+        "internal_volume": "Trapped volume (mL)", "total_vesicles": "Vesicles",
+        "volume_fraction": "Vesicle volume fraction", "lipids_per_vesicle": "Lipids per vesicle",
+        "number_mean_size": "Number-mean size (nm)", "warnings": "Warnings"})
+    table(shown.style.format({"EE (%)": "{:.2f}", "Entrapment (µL/µmol)": "{:.3f}",
+                              "Trapped volume (mL)": "{:.4g}", "Vesicles": "{:.3e}",
+                              "Vesicle volume fraction": "{:.1%}", "Lipids per vesicle": "{:,.0f}",
+                              "Number-mean size (nm)": "{:.1f}"}))
+
+    names = list(scenarios)
+    if len(names) > 1:
+        st.subheader("What differs")
+        ref = st.selectbox("Compare every scenario with", names, key="ui_scn_ref")
+        fields_ = sorted({k for n in names for k in an.differences(scenarios[ref], scenarios[n])},
+                         key=list(FIELD_LABELS).index)
+        if fields_:
+            rows = []
+            for k in fields_:
+                row = {"Input": FIELD_LABELS[k]}
+                for n in names:
+                    v = getattr(scenarios[n], k)
+                    row[n] = (f"{len(v)} points" if isinstance(v, tuple)
+                              else "auto" if v is None else f"{v:g}" if isinstance(v, float) else str(v))
+                rows.append(row)
+            table(pd.DataFrame(rows))
+        else:
+            st.caption("All scenarios have identical inputs.")
+
+    st.subheader("Manage")
+    for name in list(saved):
+        c1, c2, c3 = st.columns([4, 1, 1], vertical_alignment="center")
+        c1.write(name)
+        c2.button("Load", key=f"ui_scn_load_{name}", on_click=cb_scenario_load, args=(name,),
+                  width="stretch")
+        c3.button("Remove", key=f"ui_scn_rm_{name}", on_click=cb_scenario_remove, args=(name,),
+                  width="stretch")
+    st.download_button("Download all scenarios (.json)", json.dumps(saved, indent=2),
+                       "leepo_scenarios.json", "application/json")
 
 
 def variable_options(f: Formulation, include=None):
@@ -763,17 +1016,20 @@ def tab_batch(f: Formulation) -> None:
         "Predict many formulations at once and, if you have measured values, see how well the "
         "model agrees. Columns that are missing from the table take the value currently set in "
         "the sidebar (shape, lamellarity, weighting … included).")
-    source = st.radio("Data", ["Published data sets", "Upload a CSV file"], horizontal=True,
+    c1, c2, c3 = st.columns([2, 3, 2])
+    source = c1.radio("Data", ["Published data sets", "Upload a CSV file"], horizontal=True,
                       key="ui_batch_src")
+    cv = c3.number_input("SD / mean where no size SD is given", min_value=0.0,
+                         max_value=2.0, value=0.20, step=0.05, key="ui_batch_cv")
     if source == "Published data sets":
-        name = st.selectbox("Data set", list(data.DATASETS), key="ui_batch_ds")
+        name = c2.selectbox("Data set", list(data.DATASETS), key="ui_batch_ds")
         tbl = data.DATASETS[name]()
         st.caption(data.CITATION)
     else:
         template = pd.DataFrame({"mean_size": [150.0, 120.0], "size_sd": [30.0, 20.0],
                                  "lipid_conc": [100.0, 60.0], "lipid_area": [0.40, 0.40],
                                  "bilayer_thickness": [5.1, 5.1], "experimental_ee": [25.0, None]})
-        st.download_button("Download a template (CSV)", csv_bytes(template),
+        c2.download_button("Download a template (CSV)", csv_bytes(template),
                            "leepo_batch_template.csv", "text/csv")
         st.caption("Column names: any of " + ", ".join(
             f"`{c}`" for c in ("mean_size", "size_sd", "lipid_conc", "lipid_area",
@@ -788,8 +1044,6 @@ def tab_batch(f: Formulation) -> None:
         except Exception as exc:  # noqa: BLE001 - any parse failure is reported to the user
             st.error(f"Could not read the file: {exc}")
             return
-    cv = st.number_input("SD / mean to assume where no size SD is given", min_value=0.0,
-                         max_value=2.0, value=0.20, step=0.05, key="ui_batch_cv")
     try:
         out = an.batch_predict(tbl, f, cv)
     except ValueError as exc:
@@ -804,6 +1058,33 @@ def tab_batch(f: Formulation) -> None:
     stats = an.agreement(out["predicted_ee"], out["experimental_ee"])
     if stats["n"] < 2:
         return
+    with st.expander("Calibrate one input to these measurements"):
+        st.caption("Finds the single value of one input, shared by every row, that brings the "
+                   "predictions closest to the measured EE (least squares). A column of that "
+                   "input in the table is ignored.")
+        opts = variable_options(f, include=("lipid_area", "bilayer_thickness", "cv", "aspect_ratio",
+                                            "defect_fraction", "solute_radius", "outer_layer"))
+        c1, c2, c3 = st.columns([2, 1, 1])
+        cvar = c1.selectbox("Input to fit", opts, format_func=an.label, key="ui_cal_var")
+        b0, b1 = an.VARIABLES[cvar][2]
+        clo = c2.number_input("Search from", value=float(b0), key=f"ui_cal_lo_{cvar}", format="%.4g")
+        chi = c3.number_input("to", value=float(b1), key=f"ui_cal_hi_{cvar}", format="%.4g")
+        if st.button("Fit", key="ui_cal_go"):
+            try:
+                with st.spinner("Fitting..."):
+                    cal = an.calibrate(tbl, f, cvar, (clo, chi), cv)
+                c1, c2, c3 = st.columns(3)
+                c1.metric(f"Fitted {an.label(cvar)}", f"{cal.value:.5g}")
+                c2.metric("RMSE before", f"{cal.rmse_before:.2f} points")
+                c3.metric("RMSE after", f"{cal.rmse_after:.2f} points")
+                at_edge = min(abs(cal.value - clo), abs(cal.value - chi)) < 1e-3 * (chi - clo)
+                if at_edge:
+                    st.warning("The best value lies at the edge of the search range; this input "
+                               "alone may not explain the measurements.")
+                st.button(f"Use {cal.value:.5g} as the current value", on_click=cb_set_variable,
+                          args=(cvar, cal.value), key="ui_cal_apply")
+            except ValueError as exc:
+                st.error(str(exc))
     c = st.columns(4)
     c[0].metric("Formulations compared", stats["n"])
     c[1].metric("R²", f"{stats['r_squared']:.3f}" if "r_squared" in stats else "–")
@@ -823,7 +1104,7 @@ def tab_batch(f: Formulation) -> None:
     show(fig, height=440)
 
 
-def tab_reference() -> None:
+def ref_xu() -> None:
     st.caption("Values transcribed from: " + data.CITATION)
     st.subheader("Bilayer thickness")
     thick = data.bilayer_thickness()
@@ -876,6 +1157,175 @@ def tab_reference() -> None:
         st.error(str(exc))
 
 
+def source_caption(keys) -> None:
+    """List the citations behind a table."""
+    lines = []
+    for key in dict.fromkeys(k for k in keys if k):
+        src = lib.SOURCES[key]
+        link = f"https://doi.org/{src['doi']}" if src["doi"] else src["url"]
+        lines.append(f"- **{key}** — {src['citation']} [link]({link})")
+    st.markdown("\n".join(lines))
+
+
+BASIS_HELP = ("How the value was checked: primary = read in the original paper; manuscript = "
+              "accepted-manuscript version of the original paper; abstract = abstract only; "
+              "secondary = quoted by a later paper; vendor = supplier or database page; "
+              "derived = calculated from a value in the source.")
+
+
+def ref_builder() -> None:
+    st.markdown(
+        "Enter the lipid composition and the temperature of your sample. LEEPO looks up each "
+        "lipid's molecular weight and its measured bilayer area and thickness in the phase it "
+        "is in at that temperature, and averages them by mole fraction.")
+    st.info(
+        "Areas of fluid bilayers measured by scattering (0.60–0.72 nm²) are much larger than the "
+        "Langmuir-trough areas (0.38–0.40 nm²) with which Xu et al. validated the model, and the "
+        "predicted EE is proportional to the area. If you have a measured EE for a similar "
+        "formulation, calibrate the area against it (*Solve & calibrate* or *Batch & validation*).")
+    names = list(lib.lipids()["lipid"])
+    start = pd.DataFrame({"Lipid": ["POPC", "Cholesterol"], "Molar ratio": [70.0, 30.0]})
+    edited = st.data_editor(
+        start, num_rows="dynamic", hide_index=True, width="stretch", key="ui_builder",
+        column_config={"Lipid": st.column_config.SelectboxColumn(options=names, required=True),
+                       "Molar ratio": st.column_config.NumberColumn(min_value=0.0, format="%.4g")})
+    c1, c2 = st.columns(2)
+    temp = c1.number_input("Temperature (°C)", min_value=-10.0, max_value=90.0, value=25.0,
+                           step=1.0, key="ui_builder_temp")
+    factor = c2.number_input("Condensing factor on the mean area", min_value=0.3, max_value=1.2,
+                             value=1.0, step=0.01, key="ui_builder_factor",
+                             help="Optional. Multiplies the ideal-mixing area to allow for the "
+                                  "tighter packing of real mixtures.")
+    try:
+        mix = lib.mixture(zip(edited["Lipid"].fillna(""), edited["Molar ratio"].fillna(0)), temp)
+    except (ValueError, TypeError) as exc:
+        st.error(str(exc))
+        return
+    area = mix["mean_area_nm2"] * factor if mix["mean_area_nm2"] else None
+    thick = mix["mean_thickness_nm"]
+    c = st.columns(4)
+    c[0].metric("Mean molecular weight", f"{mix['mean_mw']:.1f} g/mol")
+    c[1].metric("Mean area per molecule", f"{area:.4f} nm²" if area else "–")
+    c[2].metric("Mean bilayer thickness", f"{thick:.2f} nm" if thick else "–")
+    c[3].metric("Net charge per molecule", f"{mix['net_charge']:+.3f}")
+    comp = mix["components"].rename(columns={
+        "lipid": "Lipid", "mole_fraction": "Mole fraction", "mw": "MW (g/mol)",
+        "tm_celsius": "Tm (°C)", "area_nm2": "Area (nm²)", "thickness_nm": "Thickness (nm)",
+        "phase": "Phase of the data", "source": "Source", "note": "Note"})
+    table(comp.style.format({"Mole fraction": "{:.3f}", "MW (g/mol)": "{:.1f}", "Tm (°C)": "{:g}",
+                             "Area (nm²)": "{:.4f}", "Thickness (nm)": "{:.2f}"}, na_rep="–"))
+    for note in mix["notes"]:
+        st.warning(note)
+    c = st.columns(3)
+    c[0].button("Use this area", on_click=cb_set, width="stretch", disabled=not area,
+                kwargs={"f_lipid_area": float(round(area, 4))} if area else {})
+    c[1].button("Use this thickness", on_click=cb_set, width="stretch", disabled=not thick,
+                kwargs={"f_bilayer_thickness": float(round(thick, 2))} if thick else {})
+    c[2].button("Use this molecular weight", on_click=cb_set, width="stretch",
+                kwargs={"ui_lipid_mw": float(round(mix["mean_mw"], 1)),
+                        "ui_pay_lipid_mw": float(round(mix["mean_mw"], 1))},
+                help="For the mg/mL concentration unit and the drug-to-lipid weight ratio.")
+    with st.expander("Sources used"):
+        source_caption(["AVANTI", "AVANTI-TM", *mix["components"]["source"]])
+
+
+def ref_lipids() -> None:
+    df = lib.lipids()
+    table(df.rename(columns={"lipid": "Lipid", "name": "Name", "mw": "MW (g/mol)", "form": "Form",
+                             "tm_celsius": "Tm (°C)", "charge": "Charge at pH 7.4",
+                             "tm_source": "Tm source", "mw_source": "MW source"}), height=480)
+    st.caption("Molecular weights are the supplier's formula weights for the form stated. Tm is "
+               "the main (gel to fluid) transition. The charge is assigned from the head group. "
+               "A blank Tm means none was found in a citable source.")
+    source_caption(["AVANTI", *df["tm_source"]])
+
+
+def ref_structures() -> None:
+    df = lib.structures()
+    pick = st.multiselect("Show lipids", sorted(df["lipid"].unique()), key="ui_struct_filter",
+                          placeholder="All lipids")
+    view = df[df["lipid"].isin(pick)] if pick else df
+    table(view.rename(columns={
+        "lipid": "Lipid", "temperature": "T (°C)", "phase": "Phase", "area_A2": "Area (Å²)",
+        "area_nm2": "Area (nm²)", "d_b_A": "D_B (Å)", "thickness_nm": "Thickness D_B (nm)",
+        "d_hh_A": "D_HH (Å)", "d_2c_A": "2D_C (Å)", "method": "Method", "source": "Source",
+        "basis": "Checked as"}), height=420,
+          column_config={"Checked as": st.column_config.TextColumn(help=BASIS_HELP)})
+    st.caption("Fully hydrated bilayers. D_B = Luzzati thickness (2 × lipid volume ÷ area), the "
+               "value to use as bilayer thickness in the model; D_HH = head-to-head distance; "
+               "2D_C = hydrocarbon thickness. Stated uncertainty of the joint-refinement values "
+               "is about 2 %.")
+    usable = view.reset_index(drop=True)
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    i = c1.selectbox("Use a row", range(len(usable)), key=f"ui_struct_row_{len(usable)}",
+                     format_func=lambda k: f"{usable.lipid[k]} · {usable.temperature[k]:g} °C · "
+                                           f"{usable.phase[k]} · {usable.area_nm2[k]:.3f} nm²")
+    values = {"f_lipid_area": float(usable.area_nm2[i])}
+    if pd.notna(usable.thickness_nm[i]):
+        values["f_bilayer_thickness"] = float(usable.thickness_nm[i])
+    c2.button("Set area and thickness", on_click=cb_set, kwargs=values, width="stretch")
+    source_caption(view["source"])
+
+
+def ref_solutes() -> None:
+    df = lib.solutes()
+    table(df.rename(columns={"solute": "Solute", "mw": "MW (g/mol)",
+                             "radius_nm": "Hydrodynamic radius (nm)",
+                             "radius_method": "How the radius was obtained", "source": "Source",
+                             "basis": "Checked as"}), height=420,
+          column_config={"Checked as": st.column_config.TextColumn(help=BASIS_HELP)})
+    st.caption("A blank radius means no measured value was found; small drugs can be treated as "
+               "radius 0. The radius matters for proteins and polymers, which are kept away from "
+               "the membrane by their own size.")
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    i = c1.selectbox("Use a solute", range(len(df)), key="ui_solute_row",
+                     format_func=lambda k: df.solute[k])
+    radius = df.radius_nm[i]
+    c2.button("Set radius and MW", on_click=cb_set, width="stretch",
+              kwargs={"f_solute_radius": float(radius) if pd.notna(radius) else 0.0,
+                      "ui_pay_drug_mw": float(df.mw[i])},
+              help="Sets the solute radius in the sidebar and the drug MW in the payload section.")
+    source_caption(df["source"])
+
+
+def ref_peg() -> None:
+    df = lib.peg_layers()
+    table(df.rename(columns={"peg_mw": "PEG molecular weight", "layer_nm": "Layer thickness (nm)",
+                             "qualifier": "", "source": "Source", "basis": "Checked as"}))
+    st.caption(lib.PEG_NOTE + " Treat these as upper limits for the outer-layer input.")
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    i = c1.selectbox("Use a PEG layer", range(len(df)), key="ui_peg_row",
+                     format_func=lambda k: f"PEG {df.peg_mw[k]} · {df.qualifier[k]} {df.layer_nm[k]} nm")
+    c2.button("Set outer layer", on_click=cb_set, width="stretch",
+              kwargs={"f_outer_layer": float(df.layer_nm[i])})
+    source_caption(df["source"])
+
+
+def tab_reference() -> None:
+    st.caption("Every value here was read in the cited source; nothing is estimated by LEEPO. "
+               "Gaps are left blank rather than filled.")
+    sub = st.tabs(["Composition builder", "Bilayer structure", "Lipids", "Solutes", "PEG layers",
+                   "Xu et al. 2012 tables", "All sources"])
+    with sub[0]:
+        ref_builder()
+    with sub[1]:
+        ref_structures()
+    with sub[2]:
+        ref_lipids()
+    with sub[3]:
+        ref_solutes()
+    with sub[4]:
+        ref_peg()
+    with sub[5]:
+        ref_xu()
+    with sub[6]:
+        src = lib.sources()
+        src["link"] = [f"https://doi.org/{d}" if d else u for d, u in zip(src["doi"], src["url"])]
+        table(src[["key", "citation", "link"]].rename(columns={"key": "Key", "citation": "Citation",
+                                                              "link": "Link"}),
+              column_config={"Link": st.column_config.LinkColumn()}, height=600)
+
+
 def tab_about() -> None:
     st.markdown(r"""
 ### What LEEPO calculates
@@ -916,7 +1366,14 @@ if it is clearly **below**, look at lamellarity, shape, lipid loss or the size w
 - **Multilamellar vesicles**, an **outer PEG/hydration layer**, **excluded volume for large
   solutes**, and the choice of EE basis.
 - **Bilayer defects** – an empirical option: a fraction of vesicles with a thinner bilayer.
-- **Physical-limit check** – warns when the predicted vesicles would not fit in the sample.
+- **Bimodal samples** and **dilution after vesicle formation** (e.g. reverse-phase evaporation).
+- **Physical-limit check** – warns when the predicted vesicles would not fit in the sample, and
+  reports the highest EE that adding lipid can reach.
+- **Literature library** – measured areas, thicknesses, molecular weights, transition
+  temperatures, solute radii and PEG-layer thicknesses, each with its source, and a
+  composition builder that turns a lipid recipe into model inputs.
+- **Scenario comparison**, calibration against a set of measurements, and the share of
+  vesicles that carry no drug molecule (important for dilute proteins).
 - Sensitivity analysis, factorial screening with ANOVA, solving for a target EE,
   uncertainty propagation and batch validation against measurements.
 
@@ -933,6 +1390,7 @@ before relying on them.
 
 # -------------------------------------------------------------------------------- main
 def main() -> None:
+    st.markdown(STYLE, unsafe_allow_html=True)
     init_state()
     try:
         f = sidebar()
@@ -941,23 +1399,29 @@ def main() -> None:
         st.error(f"These inputs cannot be calculated: {exc}")
         st.stop()
 
-    tabs = st.tabs(["Prediction", "Sensitivity", "Factorial screening", "Solve & calibrate",
-                    "Uncertainty", "Batch & validation", "Reference data", "About the model"])
+    st.session_state["ui_current"] = f.to_dict()
+    st.session_state.setdefault("ui_scenarios", {})
+    status_line(f, r)
+    tabs = st.tabs(["Prediction", "Compare scenarios", "Sensitivity", "Factorial screening",
+                    "Solve & calibrate", "Uncertainty", "Batch & validation", "Reference data",
+                    "About the model"])
     with tabs[0]:
         tab_prediction(f, r)
     with tabs[1]:
-        tab_sensitivity(f, r)
+        tab_compare(f, r)
     with tabs[2]:
-        tab_screening(f)
+        tab_sensitivity(f, r)
     with tabs[3]:
-        tab_solve(f, r)
+        tab_screening(f)
     with tabs[4]:
-        tab_uncertainty(f, r)
+        tab_solve(f, r)
     with tabs[5]:
-        tab_batch(f)
+        tab_uncertainty(f, r)
     with tabs[6]:
-        tab_reference()
+        tab_batch(f)
     with tabs[7]:
+        tab_reference()
+    with tabs[8]:
         tab_about()
 
 
