@@ -18,13 +18,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+      - run: python -m pip install ".[dev]"
+      - run: python -m pytest -q
+
+  test-macos:
+    # Reported, but a release does not wait for it: GitHub's macOS runners are often
+    # unavailable for long enough that the job is cancelled before it starts.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - run: python -m pip install ".[dev]"
       - run: python -m pytest -q
 
