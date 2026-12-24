@@ -1,8 +1,8 @@
 name: Release
 
 # Publishing a GitHub Release uploads the package to PyPI.
-# Running this workflow by hand uploads it to TestPyPI instead, as a rehearsal.
-# Both use PyPI "trusted publishing": no password or token is stored in this repository.
+# Running this workflow by hand only tests and builds the package; nothing is uploaded.
+# The upload uses PyPI "trusted publishing": no password or token is stored in this repository.
 
 on:
   release:
@@ -75,22 +75,3 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
-
-  publish-testpypi:
-    if: github.event_name == 'workflow_dispatch'
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/project/leepo/
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          skip-existing: true
