@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "leepo"
-version = "2.0.0"
+version = "2.0.1"
 description = "Liposome Encapsulation Efficiency Predictor & Optimizer: predicts passive encapsulation of hydrophilic drugs in liposomes"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,9 +21,13 @@ dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
     "pandas>=2.0",
-    "streamlit>=1.40",
+    "streamlit>=1.50",
     "plotly>=5.18",
 ]
+
+[project.urls]
+Homepage = "https://github.com/kuroonai/LEEPO"
+Issues = "https://github.com/kuroonai/LEEPO/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]

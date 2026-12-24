@@ -1,0 +1,8 @@
+# Keeps the actions used by the workflows up to date, including the pinned commit of the
+# PyPI publishing action.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

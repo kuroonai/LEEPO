@@ -49,9 +49,10 @@ SOURCES = {
     "TN02": dict(
         citation="Tristram-Nagle S., Liu Y., Legleiter J., Nagle J.F. Structure of gel phase DMPC "
                  "determined by X-ray diffraction. Biophys. J. 83 (2002) 3324-3335.",
-        doi="", url="http://lipid.phys.cmu.edu/DMPC/dmpcgel02.pdf"),
+        doi="10.1016/S0006-3495(02)75333-2", url="http://lipid.phys.cmu.edu/DMPC/dmpcgel02.pdf"),
     "A18": dict(
         citation="Arsov Z., González-Ramírez E.J., Goñi F.M., Tristram-Nagle S., Nagle J.F. "
+                 "Phase behavior of palmitoyl and egg sphingomyelin. "
                  "Chem. Phys. Lipids 213 (2018) 102-110.",
         doi="10.1016/j.chemphyslip.2018.03.003",
         url="http://lipid.phys.cmu.edu/papers18/SPMcpl.pdf"),
@@ -116,7 +117,8 @@ SOURCES = {
         citation="Erickson H.P. Size and shape of protein molecules at the nanometer level "
                  "determined by sedimentation, gel filtration, and electron microscopy. "
                  "Biol. Proced. Online 11 (2009) 32-51.",
-        doi="", url="https://pmc.ncbi.nlm.nih.gov/articles/PMC3055910"),
+        doi="10.1007/s12575-009-9008-x",
+        url="https://pmc.ncbi.nlm.nih.gov/articles/PMC3055910"),
     "AH06": dict(
         citation="Aragon S., Hahn D.K. Biophys. J. 91 (2006) 1591-1603 (Table 3: experimental "
                  "translational diffusion coefficients of proteins at 20 °C).",
