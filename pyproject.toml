@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "leepo"
-version = "2.0.1"
+version = "2.0.2"
 description = "Liposome Encapsulation Efficiency Predictor & Optimizer: predicts passive encapsulation of hydrophilic drugs in liposomes"
 readme = "README.md"
 requires-python = ">=3.10"

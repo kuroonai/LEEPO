@@ -1,5 +1,3 @@
-* [ ] 
-
 # LEEPO — Liposome Encapsulation Efficiency Predictor & Optimizer
 
 LEEPO predicts how much of a hydrophilic drug ends up inside liposomes after passive loading,
@@ -16,16 +14,25 @@ vesicles and a set of options the original tools do not have.
 
 ## Install and start
 
-Python 3.10 or newer is required.
-
 ```bash
-git clone https://github.com/kuroonai/LEEPO.git
-cd LEEPO
-pip install .
+pip install leepo
 leepo gui
 ```
 
 `leepo gui` opens the interface in your browser. It runs entirely on your own computer.
+
+LEEPO needs Python 3.10 or newer and works on Windows, macOS and Linux. The package is on
+[PyPI](https://pypi.org/project/leepo/); each version is also listed, with the same files, under
+[Releases](https://github.com/kuroonai/LEEPO/releases).
+
+To work on the code instead, install it from a clone:
+
+```bash
+git clone https://github.com/kuroonai/LEEPO.git
+cd LEEPO
+pip install -e .[dev]
+pytest
+```
 
 ## What the interface offers
 
@@ -164,6 +171,13 @@ mg/g rather than as a molar concentration.
   0 and 1 and solved by root-finding instead of an open-ended iteration.
 - Vesicles smaller than twice the bilayer thickness no longer contribute negative volume.
 - Ellipsoids are sized by a stated definition instead of stretching one axis.
+
+## Releases
+
+Publishing a GitHub Release with a tag such as `v2.0.2` runs the
+[release workflow](.github/workflows/release.yml): it runs the tests on Linux, Windows and
+macOS, builds the package, uploads it to PyPI and attaches the same files to the GitHub
+Release. The tag must match the version in `pyproject.toml`.
 
 ## Citation
 
